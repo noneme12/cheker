@@ -44,7 +44,12 @@ def login():
         },
         timeout=20,
     )
-    r.raise_for_status()
+    print("Статус входа:", r.status_code, "| URL:", r.url)
+    print("Cookies:", list(session.cookies.get_dict().keys()))
+    page = BeautifulSoup(r.text, "html.parser")
+    msg = page.select_one(".blockMessage--error, .blockMessage, .js-formError")
+    if msg:
+        print("Сообщение форума:", msg.get_text(" ", strip=True)[:300])
     if "xf_user" not in session.cookies.get_dict():
         raise RuntimeError("Вход не удался: неверный пароль, капча или 2FA")
     print("Вход на форум выполнен")
