@@ -9,6 +9,8 @@ from bs4 import BeautifulSoup
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
 TARGET_NICK = os.getenv("TARGET_NICK", "Lee_Savchuk")
+FORUM_LOGIN = os.getenv("FORUM_LOGIN")
+FORUM_PASSWORD = os.getenv("FORUM_PASSWORD")
 
 BASE = "https://forum.hassle.online"
 RSS_URL = f"{BASE}/forums/zhaloby-na-administratsiyu.41/index.rss"
@@ -16,14 +18,40 @@ HTML_URL = f"{BASE}/forums/zhaloby-na-administratsiyu.41/"
 DB_FILE = "seen_threads.json"
 MAX_SEEN = 500
 
-HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                         "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"}
+session = requests.Session()
+session.headers.update({
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                  "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+})
 if os.getenv("XF_COOKIES"):
-    HEADERS["Cookie"] = os.environ["XF_COOKIES"]
+    session.headers["Cookie"] = os.environ["XF_COOKIES"]
+
+
+def login():
+    r = session.get(f"{BASE}/login/", timeout=20)
+    r.raise_for_status()
+    soup = BeautifulSoup(r.text, "html.parser")
+    tok = soup.find("input", {"name": "_xfToken"})
+    token = tok["value"] if tok else ""
+    r = session.post(
+        f"{BASE}/login/login",
+        data={
+            "login": FORUM_LOGIN,
+            "password": FORUM_PASSWORD,
+            "remember": 1,
+            "_xfRedirect": f"{BASE}/",
+            "_xfToken": token,
+        },
+        timeout=20,
+    )
+    r.raise_for_status()
+    if "xf_user" not in session.cookies.get_dict():
+        raise RuntimeError("Вход не удался: неверный пароль, капча или 2FA")
+    print("Вход на форум выполнен")
 
 
 def fetch_rss():
-    r = requests.get(RSS_URL, headers=HEADERS, timeout=20)
+    r = session.get(RSS_URL, timeout=20)
     r.raise_for_status()
     feed = feedparser.parse(r.text)
     if not feed.entries:
@@ -32,7 +60,7 @@ def fetch_rss():
 
 
 def fetch_html():
-    r = requests.get(HTML_URL, headers=HEADERS, timeout=20)
+    r = session.get(HTML_URL, timeout=20)
     r.raise_for_status()
     soup = BeautifulSoup(r.text, "html.parser")
     items = []
@@ -64,6 +92,9 @@ def main():
             seen = json.load(f)
     seen_set = set(seen)
 
+    if FORUM_LOGIN and FORUM_PASSWORD and not os.getenv("XF_COOKIES"):
+        login()
+
     try:
         items = fetch_rss()
     except Exception as e:
@@ -85,7 +116,7 @@ def main():
             seen_set.add(link)
             print(f"[Отправлено] {title}")
         else:
-            failed = True  # не сохраняем ссылку, попробуем в следующий запуск
+            failed = True
 
     with open(DB_FILE, "w", encoding="utf-8") as f:
         json.dump(seen[-MAX_SEEN:], f, ensure_ascii=False, indent=2)
