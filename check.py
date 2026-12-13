@@ -6,8 +6,8 @@ import feedparser
 from urllib.parse import urljoin
 from bs4 import BeautifulSoup
 
-BOT_TOKEN = os.environ["9116778629:AAHwOTkeABfoM4j56dQeavcR4788opWCQZs"]
-CHAT_ID = os.environ["1760457225"]
+BOT_TOKEN = os.environ["BOT_TOKEN"]
+CHAT_ID = os.environ["CHAT_ID"]
 TARGET_NICK = os.getenv("TARGET_NICK", "Lee_Savchuk")
 
 BASE = "https://forum.hassle.online"
